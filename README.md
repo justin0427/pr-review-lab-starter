@@ -31,4 +31,4 @@ git push -u origin exercise/add-input-validation
 python3 -m unittest discover -s tests
 ```
 
-這份 starter 預設使用本機測試；如果課堂另外提供 GitHub Actions workflow，PR 頁面也會顯示 CI 結果。
+GitHub Actions 也會在每次 push 與 pull request 時執行同一組測試。
