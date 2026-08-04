@@ -16,13 +16,14 @@ git push -u origin exercise/add-input-validation
 
 接著到 GitHub 按 **Compare & pull request**，把 `exercise/add-input-validation` 合回你自己的 `main`。不要對課堂原始 repository 開 PR。
 
-## 任務
+## 本次練習要改什麼？
 
-從下列選一題完成：
+這次不需要自己設計解法，也不用從多個題目中選。請直接依課程文章提供的完整程式碼，覆蓋這兩個檔案：
 
-1. **輸入驗證**：`calculate_total()` 遇到負數價格、負數數量，或不在 `0` 到 `100` 之間的折扣時，應丟出 `ValueError`。
-2. **測試覆蓋**：為輸入驗證與無折扣／有折扣情境補上測試。
-3. **可讀性**：改善函式名稱、型別註記或錯誤訊息，但不能改掉原本正常計算的行為。
+1. `app/price_calculator.py`：補上負數價格、負數數量與錯誤折扣的輸入驗證。
+2. `tests/test_price_calculator.py`：加入對應的三個驗證測試。
+
+程式碼在課程文章的「第三步：直接覆蓋指定檔案的內容」。貼上後執行測試、建立 PR，最後讓 PR Review Agent 審查即可。
 
 ## 執行測試
 
