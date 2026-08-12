@@ -1,4 +1,4 @@
-"""LangGraph nodes for evidence collection and the three PR reviews."""
+"""LangGraph 的蒐證、平行審查與報告 Node。"""
 
 import re
 
@@ -8,10 +8,12 @@ from .state import PullRequestState
 
 
 def as_text(content: object) -> str:
+    """將不同模型可能回傳的內容格式統一轉成字串。"""
     return content if isinstance(content, str) else str(content)
 
 
 async def collect_evidence_node(state: PullRequestState) -> dict:
+    # 將 State 的 PR 資訊交給 LangChain Agent，並只回寫 evidence 欄位。
     agent = await build_evidence_agent()
     request = (
         f"請蒐集 GitHub repository {state['repository']} 的 Pull Request "
@@ -22,6 +24,7 @@ async def collect_evidence_node(state: PullRequestState) -> dict:
 
 
 async def review_with_focus(evidence: str, focus: str, instructions: str) -> str:
+    # 三種審查共用同一份證據，只替換各自的檢查焦點與規則。
     response = await make_model().ainvoke(
         "你是 PR 審查助手。只能根據下列蒐集到的證據，不可臆測看不到的程式碼。"
         f"\n\n審查焦點：{focus}\n要求：{instructions}"
@@ -31,6 +34,7 @@ async def review_with_focus(evidence: str, focus: str, instructions: str) -> str
 
 
 async def quality_review_node(state: PullRequestState) -> dict:
+    # 回傳 list，讓 State 的 operator.add 可以與其他平行結果合併。
     result = await review_with_focus(
         state["evidence"],
         "程式品質與可維護性",
@@ -58,6 +62,7 @@ async def test_impact_review_node(state: PullRequestState) -> dict:
 
 
 async def write_recommendation_node(state: PullRequestState) -> dict:
+    # defer=True 會讓此 Node 等三個平行審查結果都回來後才執行。
     findings = "\n\n".join(state["findings"])
     response = await make_model().ainvoke(
         "你是合併前檢查的總結者。只根據 PR 證據與三份檢查結果寫繁體中文摘要。"
@@ -67,5 +72,6 @@ async def write_recommendation_node(state: PullRequestState) -> dict:
         f"PR 證據：\n{state['evidence']}\n\n檢查結果：\n{findings}"
     )
     recommendation = as_text(response.content)
-    risk_level = "HIGH" if re.search(r"^RISK:\\s*HIGH", recommendation, re.MULTILINE) else "LOW"
+    # 讀取固定格式的第一行，供 workflow.py 的條件 Edge 做分流。
+    risk_level = "HIGH" if re.search(r"^RISK:\s*HIGH", recommendation, re.MULTILINE) else "LOW"
     return {"recommendation": recommendation, "risk_level": risk_level}

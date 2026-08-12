@@ -4,6 +4,19 @@
 
 專案已經放好所有會用到的 Python 檔案。你不需要自己建立 `src/` 資料夾或空白 `.py` 檔；跟著課程文章覆蓋指定檔案即可。
 
+## 課堂同步實作：先清空 Agent 檔案
+
+老師帶著實作 Agent 時，請在**專案根目錄**執行下面一段。它只會清空檔案內容，不會刪除 `src/` 或檔案本身；所以你可以直接打開既有檔案，跟著文章一段段貼回程式碼。
+
+```bash
+# 執行位置：pr-review-lab-你的名字/ 專案根目錄（macOS／Linux）
+for file in main.py src/config.py src/state.py src/github_agent.py src/nodes.py src/workflow.py; do
+  : > "$file"
+done
+```
+
+> 注意：這個指令會刪除上述六個檔案目前的內容。只在老師宣布「現在開始實作 Agent」時執行一次；執行後先不要關掉文章。
+
 請先按 **Use this template** 建立屬於自己的 repository，再從 `main` 開一條 `exercise/...` 分支，完成一個任務並開 PR。PR 建立後，直接在這個專案根目錄執行審查 Agent。
 
 ```bash

@@ -1,4 +1,4 @@
-"""LangChain Agent that gathers evidence through GitHub's external MCP Server."""
+"""透過外部 GitHub MCP Server 蒐集 PR 證據的 LangChain Agent。"""
 
 from langchain.agents import create_agent
 from langchain_mcp_adapters.client import MultiServerMCPClient
@@ -7,9 +7,10 @@ from .config import get_settings, make_model, require_github_token
 
 
 async def build_evidence_agent():
-    """Return a read-only Agent for collecting verifiable Pull Request evidence."""
+    """建立只讀 Agent；它只能使用 GitHub MCP 提供的工具。"""
     settings = get_settings()
     token = require_github_token()
+    # 不自己寫 MCP Server，而是連線到 GitHub 官方提供的遠端唯讀 endpoint。
     client = MultiServerMCPClient(
         {
             "github": {
@@ -23,11 +24,13 @@ async def build_evidence_agent():
             }
         }
     )
+    # 將 MCP Server 公開的工具轉成 LangChain Agent 可呼叫的 tools。
     tools = await client.get_tools()
     if not tools:
         raise RuntimeError("GitHub MCP returned no tools. Check the token, URL, and network.")
 
     print("Discovered read-only GitHub MCP tools:", ", ".join(tool.name for tool in tools))
+    # system_prompt 限制 Agent：只蒐證、不猜測、也不做任何寫入操作。
     return create_agent(
         model=make_model(),
         tools=tools,
