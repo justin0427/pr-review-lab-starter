@@ -28,6 +28,20 @@ python3 scripts/lab_helper.py check state
 python scripts/lab_helper.py check state
 ```
 
+開始貼程式前可先檢查專案位置；完成 `.env` 後一定要檢查 Ollama。最後執行 `run` 前，也可以一次跑完預檢。
+
+```bash
+# macOS / Linux
+python3 scripts/lab_helper.py check paths
+python3 scripts/lab_helper.py check ollama
+python3 scripts/lab_helper.py check preflight
+
+# Windows PowerShell
+python scripts/lab_helper.py check paths
+python scripts/lab_helper.py check ollama
+python scripts/lab_helper.py check preflight
+```
+
 如果 checkpoint 顯示程式碼漏貼、貼錯位置或語法錯誤，可用標準版本直接修復指定階段：
 
 ```bash
@@ -42,7 +56,17 @@ python scripts/lab_helper.py check nodes
 
 可修復的階段是 `config`、`state`、`mcp`、`nodes`、`workflow`、`main`；若整段 Agent 都亂掉，可用 `repair all --yes`。修復會覆蓋該 Agent 檔案，**不會**修改學生的 `app/`、測試、PR 或 GitHub 資料。
 
-`.env`、沒有安裝套件、GitHub Token 權限、網路，以及單元測試失敗屬於環境或作業內容問題；腳本會說明原因，但不會擅自改掉設定或學生的 PR 程式。
+`.env`、沒有安裝套件、GitHub Token 權限、網路、Ollama 未啟動／模型沒下載，以及單元測試失敗屬於環境或作業內容問題；腳本會說明原因，但不會擅自改掉設定或學生的 PR 程式。
+
+常見報錯的第一步如下：
+
+| 腳本訊息 | 先做什麼？ |
+| --- | --- |
+| `找不到套件` | 啟用虛擬環境後執行 `pip install -r requirements.txt`。 |
+| `專案路徑或檔案不完整` | 確認是從 Template 建立的專案；Agent 檔案遺失可用 `repair all --yes`。 |
+| `Ollama 伺服器連不上` | 開啟 Ollama App，或在另一個終端機執行 `ollama serve`。 |
+| `Ollama 找不到 LLM_MODEL` | 執行 `ollama pull <LLM_MODEL>`，並核對 `.env`。 |
+| `GitHub MCP 設定或網路有問題` | 檢查 PAT 權限、`.env` 的 Token、MCP URL 與網路。 |
 
 請先按 **Use this template** 建立屬於自己的 repository，再從 `main` 開一條 `exercise/...` 分支，完成一個任務並開 PR。PR 建立後，直接在這個專案根目錄執行審查 Agent。
 

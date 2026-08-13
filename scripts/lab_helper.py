@@ -10,6 +10,9 @@ from pathlib import Path
 import subprocess
 import sys
 from collections.abc import Callable
+from urllib.error import HTTPError, URLError
+from urllib.request import urlopen
+import json
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,6 +36,7 @@ REPAIR_FILES: dict[str, tuple[str, ...]] = {
     "workflow": ("src/workflow.py",),
     "main": ("main.py",),
 }
+REQUIRED_PATHS = (*AGENT_FILES, "app", "tests", ".env.example", "requirements.txt", "scripts/reference")
 
 
 def ok(message: str) -> None:
@@ -49,6 +53,12 @@ def fail(stage: str, error: Exception, repair_stage: str | None = None) -> None:
     detail = str(error)
     if isinstance(error, ModuleNotFoundError):
         print("   找不到套件：請確認已啟用虛擬環境，並執行 pip install -r requirements.txt。")
+    elif isinstance(error, FileNotFoundError):
+        print("   專案路徑或檔案不完整：請確認是在 Template 專案中執行，且沒有刪掉檔案。")
+        print("   Agent 檔案遺失時可執行 repair all --yes；其他檔案遺失請重新從 Template 建立專案。")
+    elif "Ollama" in detail:
+        print("   Ollama 有問題：先執行 ollama list；若連不上，請開啟 Ollama App 或執行 ollama serve。")
+        print("   模型不存在時，請執行 ollama pull <LLM_MODEL>，再確認 .env 的 LLM_MODEL 名稱。")
     elif "GITHUB_TOKEN" in detail or "GitHub MCP returned no tools" in detail:
         print("   GitHub MCP 設定或網路有問題：請檢查 .env、PAT 權限、MCP URL 與網路。")
     elif isinstance(error, SyntaxError) or "cannot import name" in detail:
@@ -80,6 +90,14 @@ def check_tests() -> None:
     ok("calculate_total 測試通過")
 
 
+def check_paths() -> None:
+    """先確認學生是在完整的 Template 專案裡執行腳本。"""
+    missing = [path for path in REQUIRED_PATHS if not (ROOT / path).exists()]
+    if missing:
+        raise FileNotFoundError("找不到：" + ", ".join(missing))
+    ok("專案路徑與必要檔案完整")
+
+
 def check_setup() -> None:
     for package in ("langchain", "langgraph", "dotenv"):
         importlib.import_module(package)
@@ -100,6 +118,34 @@ def check_env() -> None:
         raise RuntimeError("GITHUB_TOKEN 尚未填入 fine-grained PAT")
     # 不印出 Token，只說明檢查結果。
     ok(".env 已設定完成")
+
+
+def check_ollama() -> None:
+    """檢查 Ollama 是否啟動，以及 .env 指定的模型是否已下載。"""
+    from dotenv import load_dotenv
+
+    env_file = ROOT / ".env"
+    if not env_file.is_file():
+        raise RuntimeError("Ollama 檢查前需要先建立 .env")
+    load_dotenv(env_file, override=True)
+    model = os.environ.get("LLM_MODEL", "")
+    if not model:
+        raise RuntimeError("Ollama 檢查前需要先設定 LLM_MODEL")
+
+    base_url = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+    try:
+        with urlopen(f"{base_url}/api/tags", timeout=5) as response:
+            payload = json.load(response)
+    except (HTTPError, URLError, TimeoutError, OSError) as error:
+        raise RuntimeError(f"Ollama 伺服器連不上（{base_url}）：{error}") from error
+
+    installed_models = {item.get("name", "") for item in payload.get("models", [])}
+    if model not in installed_models:
+        available = ", ".join(sorted(installed_models)) or "沒有已下載模型"
+        raise RuntimeError(
+            f"Ollama 找不到 LLM_MODEL={model}；目前可用模型：{available}"
+        )
+    ok(f"Ollama 已啟動，模型 {model} 可使用")
 
 
 def import_module(module_name: str, message: str) -> None:
@@ -148,9 +194,11 @@ def check_main() -> None:
 
 
 CHECKS: dict[str, tuple[str, Callable[[], None]]] = {
+    "paths": ("專案路徑", check_paths),
     "tests": ("小程式測試", check_tests),
     "setup": ("Python 套件", check_setup),
     "env": (".env", check_env),
+    "ollama": ("Ollama", check_ollama),
     "config": ("config.py", check_config),
     "state": ("State", check_state),
     "mcp": ("外部 GitHub MCP", check_mcp),
@@ -185,7 +233,12 @@ def repair_stage(stage: str, confirmed: bool) -> None:
 
 
 def run_checks(stage: str) -> None:
-    names = tuple(CHECKS) if stage == "all" else (stage,)
+    if stage == "all":
+        names = tuple(CHECKS)
+    elif stage == "preflight":
+        names = ("paths", "setup", "env", "ollama", "config", "state", "nodes", "workflow", "main", "mcp")
+    else:
+        names = (stage,)
     for name in names:
         label, checker = CHECKS[name]
         try:
@@ -195,8 +248,15 @@ def run_checks(stage: str) -> None:
 
 
 def run_workflow(repo: str, pull_number: int) -> None:
+    if repo.count("/") != 1:
+        raise RuntimeError("--repo 必須是 OWNER/REPO 格式，例如 amy/pr-review-lab-amy")
+    print("--- 執行前預檢：路徑、套件、.env、Ollama、程式碼與 GitHub MCP ---")
+    run_checks("preflight")
     command = [sys.executable, "main.py", "--repo", repo, "--pr", str(pull_number)]
-    raise SystemExit(subprocess.run(command, cwd=ROOT, check=False).returncode)
+    result = subprocess.run(command, cwd=ROOT, check=False)
+    if result.returncode != 0:
+        print("❌ 完整流程失敗；請先執行 check ollama 或 check mcp，確認模型與 GitHub MCP。")
+    raise SystemExit(result.returncode)
 
 
 def parse_args() -> argparse.Namespace:
@@ -211,7 +271,7 @@ def parse_args() -> argparse.Namespace:
     repair.add_argument("--yes", action="store_true", help="確認覆蓋目前程式碼")
 
     check = subparsers.add_parser("check", help="檢查目前實作階段")
-    check.add_argument("stage", choices=(*CHECKS, "all"))
+    check.add_argument("stage", choices=(*CHECKS, "all", "preflight"))
 
     run = subparsers.add_parser("run", help="執行完整 PR 審查工作流")
     run.add_argument("--repo", required=True, help="GitHub repository，格式為 OWNER/REPO")
@@ -234,7 +294,10 @@ def main() -> None:
     elif args.command == "check":
         run_checks(args.stage)
     else:
-        run_workflow(args.repo, args.pr)
+        try:
+            run_workflow(args.repo, args.pr)
+        except RuntimeError as error:
+            fail("完整 PR 審查", error)
 
 
 if __name__ == "__main__":
