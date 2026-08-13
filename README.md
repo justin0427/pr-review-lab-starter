@@ -4,18 +4,29 @@
 
 專案已經放好所有會用到的 Python 檔案。你不需要自己建立 `src/` 資料夾或空白 `.py` 檔；跟著課程文章覆蓋指定檔案即可。
 
-## 課堂同步實作：先清空 Agent 檔案
+## 課堂同步實作：使用教學助手腳本
 
-老師帶著實作 Agent 時，請在**專案根目錄**執行下面一段。它只會清空檔案內容，不會刪除 `src/` 或檔案本身；所以你可以直接打開既有檔案，跟著文章一段段貼回程式碼。
+老師帶著實作 Agent 時，請在**專案根目錄**使用 `scripts/lab_helper.py`。它可以清空既有 Agent 檔案，也可以在每一階段檢查有沒有漏貼或貼錯位置。
 
 ```bash
-# 執行位置：pr-review-lab-你的名字/ 專案根目錄（macOS／Linux）
-for file in main.py src/config.py src/state.py src/github_agent.py src/nodes.py src/workflow.py; do
-  : > "$file"
-done
+# macOS / Linux
+python3 scripts/lab_helper.py reset --yes
+
+# Windows PowerShell
+python scripts/lab_helper.py reset --yes
 ```
 
-> 注意：這個指令會刪除上述六個檔案目前的內容。只在老師宣布「現在開始實作 Agent」時執行一次；執行後先不要關掉文章。
+> 注意：`reset --yes` 會清除六個 Agent 檔案目前的內容。只在老師宣布「現在開始實作 Agent」時執行一次；執行後先不要關掉文章。
+
+每完成一段，就執行文章提供的 `check` 指令。例如完成 `src/state.py` 後：
+
+```bash
+# macOS / Linux
+python3 scripts/lab_helper.py check state
+
+# Windows PowerShell
+python scripts/lab_helper.py check state
+```
 
 請先按 **Use this template** 建立屬於自己的 repository，再從 `main` 開一條 `exercise/...` 分支，完成一個任務並開 PR。PR 建立後，直接在這個專案根目錄執行審查 Agent。
 
@@ -67,6 +78,7 @@ pr-review-lab-你的名字/
 │   └── test_price_calculator.py
 ├── .env.example                 # 複製成 .env 後填入模型與 GitHub Token
 ├── main.py                      # 執行 Agent 的入口
+├── scripts/lab_helper.py        # 清空檔案、階段檢查與完整執行的教學助手
 └── requirements.txt
 ```
 
@@ -74,5 +86,5 @@ pr-review-lab-你的名字/
 
 ```bash
 # 執行位置：pr-review-lab-你的名字/ 專案根目錄
-python3 main.py --repo OWNER/REPO --pr PR_NUMBER
+python3 scripts/lab_helper.py run --repo OWNER/REPO --pr PR_NUMBER
 ```
