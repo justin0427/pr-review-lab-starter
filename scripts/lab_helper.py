@@ -24,15 +24,48 @@ AGENT_FILES = (
     "src/nodes.py",
     "src/workflow.py",
 )
+REFERENCE_DIR = ROOT / "scripts" / "reference"
+REPAIR_FILES: dict[str, tuple[str, ...]] = {
+    "config": ("src/config.py",),
+    "state": ("src/state.py",),
+    "mcp": ("src/github_agent.py",),
+    "nodes": ("src/nodes.py",),
+    "workflow": ("src/workflow.py",),
+    "main": ("main.py",),
+}
 
 
 def ok(message: str) -> None:
     print(f"✅ {message}")
 
 
-def fail(stage: str, error: Exception) -> None:
+def command_name() -> str:
+    """依平台顯示學生可以直接複製的 Python 指令。"""
+    return "python" if os.name == "nt" else "python3"
+
+
+def fail(stage: str, error: Exception, repair_stage: str | None = None) -> None:
     print(f"❌ {stage} 尚未通過：{error}")
-    print("   請確認目前檔案是否已完整貼上，並檢查本階段上方的程式碼區塊。")
+    detail = str(error)
+    if isinstance(error, ModuleNotFoundError):
+        print("   找不到套件：請確認已啟用虛擬環境，並執行 pip install -r requirements.txt。")
+    elif "GITHUB_TOKEN" in detail or "GitHub MCP returned no tools" in detail:
+        print("   GitHub MCP 設定或網路有問題：請檢查 .env、PAT 權限、MCP URL 與網路。")
+    elif isinstance(error, SyntaxError) or "cannot import name" in detail:
+        if repair_stage:
+            print("   偵測到程式碼可能漏貼、貼錯位置或打字錯誤。")
+            print(
+                f"   要還原本階段的標準版本，執行："
+                f"{command_name()} scripts/lab_helper.py repair {repair_stage} --yes"
+            )
+    elif repair_stage:
+        print("   可能是程式碼漏貼、貼錯位置或打字錯誤。")
+        print(
+            f"   要還原本階段的標準版本，執行："
+            f"{command_name()} scripts/lab_helper.py repair {repair_stage} --yes"
+        )
+    else:
+        print("   請檢查本階段上方的設定與指令，再重新執行 checkpoint。")
     raise SystemExit(1)
 
 
@@ -135,6 +168,22 @@ def reset_agent_files(confirmed: bool) -> None:
     ok("已清空 6 個 Agent 檔案；現在可依文章順序貼回程式碼")
 
 
+def repair_stage(stage: str, confirmed: bool) -> None:
+    """將指定 Agent 檔案還原成課堂的正確版本。"""
+    if not confirmed:
+        raise RuntimeError("此操作會覆蓋目前程式碼；請加上 --yes 確認")
+
+    stages = tuple(REPAIR_FILES) if stage == "all" else (stage,)
+    for stage_name in stages:
+        for relative_path in REPAIR_FILES[stage_name]:
+            source = REFERENCE_DIR / relative_path
+            target = ROOT / relative_path
+            if not source.is_file():
+                raise RuntimeError(f"找不到修復範本：{source.relative_to(ROOT)}")
+            target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+    ok("已還原課堂標準版本；請重新執行對應的 check 指令")
+
+
 def run_checks(stage: str) -> None:
     names = tuple(CHECKS) if stage == "all" else (stage,)
     for name in names:
@@ -142,7 +191,7 @@ def run_checks(stage: str) -> None:
         try:
             checker()
         except Exception as error:  # 顯示學生可直接理解的階段與錯誤。
-            fail(label, error)
+            fail(label, error, name if name in REPAIR_FILES else None)
 
 
 def run_workflow(repo: str, pull_number: int) -> None:
@@ -156,6 +205,10 @@ def parse_args() -> argparse.Namespace:
 
     reset = subparsers.add_parser("reset", help="清空六個 Agent 檔案，準備跟著課堂實作")
     reset.add_argument("--yes", action="store_true", help="確認清空檔案內容")
+
+    repair = subparsers.add_parser("repair", help="用課堂標準版本覆蓋出錯的 Agent 檔案")
+    repair.add_argument("stage", choices=(*REPAIR_FILES, "all"))
+    repair.add_argument("--yes", action="store_true", help="確認覆蓋目前程式碼")
 
     check = subparsers.add_parser("check", help="檢查目前實作階段")
     check.add_argument("stage", choices=(*CHECKS, "all"))
@@ -173,6 +226,11 @@ def main() -> None:
             reset_agent_files(args.yes)
         except RuntimeError as error:
             fail("清空檔案", error)
+    elif args.command == "repair":
+        try:
+            repair_stage(args.stage, args.yes)
+        except RuntimeError as error:
+            fail("修復程式碼", error)
     elif args.command == "check":
         run_checks(args.stage)
     else:

@@ -28,6 +28,22 @@ python3 scripts/lab_helper.py check state
 python scripts/lab_helper.py check state
 ```
 
+如果 checkpoint 顯示程式碼漏貼、貼錯位置或語法錯誤，可用標準版本直接修復指定階段：
+
+```bash
+# macOS / Linux：修復 src/nodes.py，再重新檢查
+python3 scripts/lab_helper.py repair nodes --yes
+python3 scripts/lab_helper.py check nodes
+
+# Windows PowerShell：修復 src/nodes.py，再重新檢查
+python scripts/lab_helper.py repair nodes --yes
+python scripts/lab_helper.py check nodes
+```
+
+可修復的階段是 `config`、`state`、`mcp`、`nodes`、`workflow`、`main`；若整段 Agent 都亂掉，可用 `repair all --yes`。修復會覆蓋該 Agent 檔案，**不會**修改學生的 `app/`、測試、PR 或 GitHub 資料。
+
+`.env`、沒有安裝套件、GitHub Token 權限、網路，以及單元測試失敗屬於環境或作業內容問題；腳本會說明原因，但不會擅自改掉設定或學生的 PR 程式。
+
 請先按 **Use this template** 建立屬於自己的 repository，再從 `main` 開一條 `exercise/...` 分支，完成一個任務並開 PR。PR 建立後，直接在這個專案根目錄執行審查 Agent。
 
 ```bash
